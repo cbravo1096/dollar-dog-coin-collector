@@ -1,0 +1,11 @@
+body {
+  font-family: 'Bubblegum Sans', cursive;
+  background-color: #fdf6f0;
+  margin: 0;
+  padding: 20px;
+}
+
+canvas {
+  background: #fffbe6;
+  border-radius: 8px;
+}

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dollar Dog's Coin Collector Challenge</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Bubblegum Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Bubblegum+Sans&display=swap" rel="stylesheet">
+    <!-- Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <style>
+        /* Body styles adjusted for widget integration */
+        body {
+            font-family: 'Bubblegum Sans', cursive;
+            background: none; /* Remove body background to let WordPress theme show */
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden; /* Prevent horizontal scroll on body */
+        }
+        .game-container {
+            background-color: transparent; /* Changed to transparent */
+            border: 8px solid #3b82f6; /* Blue border */
+            border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%; /* Take full width of its parent (the widget) */
+            max-width: 800px; /* Still cap it for larger screens to prevent excessive stretching */
+            margin: 20px auto; /* Center the game container horizontally within its parent */
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+        }
+        /* Removed paw print background styling */
+        h1 {
+            color: #de1822; /* Title color changed to brand red */
+        }
+        canvas {
+            background-color: transparent; /* Make canvas background transparent */
+            display: block;
+            border: 4px solid #10b981; /* Green border for game area */
+            border-radius: 15px;
+            touch-action: none; /* Disable default touch actions like scrolling */
+            width: 100%; /* Ensure canvas takes full width of its relative parent */
+            height: 100%; /* Ensure canvas takes full height of its relative parent */
+            position: relative;
+            z-index: 2;
+        }
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 10px 0;
+            font-size: 1.8rem;
+            color: #1e3a8a; /* Darker blue text */
+            font-weight: bold;
+            position: relative;
+            z-index: 2;
+        }
+        .game-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 2rem;
+            text-align: center;
+            border-radius: 15px; /* Match canvas border radius */
+            z-index: 10;
+        }
+        .game-overlay h2 {
+            font-size: 3.5rem;
+            margin-bottom: 20px;
+            color: #fcd34d; /* Gold-like color */
+            text-shadow: 3px 3px #ef4444; /* Red shadow */
+        }
+        .game-overlay p {
+            font-size: 2.2rem;
+            margin-bottom: 30px;
+            color: #d1fae5; /* Light green */
+        }
+        .game-button {
+            background: linear-gradient(135deg, #10b981, #059669); /* Green gradient */
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .game-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.4);
+        }
+        .game-button:active {
+            transform: translateY(0);
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .game-container {
+                padding: 15px;
+                width: 95%; /* Adjust for smaller screens */
+            }
+            .game-info {
+                font-size: 1.4rem;
+            }
+            .game-overlay h2 {
+                font-size: 2.5rem;
+            }
+            .game-overlay p {
+                font-size: 1.8rem;
+            }
+            .game-button {
+                padding: 12px 25px;
+                font-size: 1.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .game-container {
+                padding: 10px;
+            }
+            .game-info {
+                font-size: 1.2rem;
+            }
+            .game-overlay h2 {
+                font-size: 2rem;
+            }
+            .game-overlay p {
+                font-size: 1.5rem;
+            }
+            .game-button {
+                padding: 10px 20px;
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="text-4xl md:text-5xl font-bold text-blue-700 mb-4 text-center">Dollar Dog's Coin Collector!</h1>
+        <div class="game-info">
+            <div id="scoreDisplay">Score: $0</div>
+            <div id="timerDisplay">Time: 60s</div>
+        </div>
+        <div class="relative w-full aspect-video max-w-full">
+            <canvas id="gameCanvas" class="w-full h-full"></canvas>
+            <div id="gameOverlay" class="game-overlay hidden">
+                <h2 id="overlayTitle"></h2>
+                <p id="overlayMessage"></p>
+                <button id="startButton" class="game-button">Start Game</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game variables and constants
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const gameOverlay = document.getElementById('gameOverlay');
+        const overlayTitle = document.getElementById('overlayTitle');
+        const overlayMessage = document.getElementById('overlayMessage');
+        const startButton = document.getElementById('startButton');
+
+        let player;
+        let coins = [];
+        let traps = [];
+        let score = 0;
+        let gameRunning = false;
+        let gameTimer = 60; // seconds
+        let lastUpdateTime = 0;
+        let animationFrameId;
+
+        // Player movement
+        const playerSpeed = 5;
+        let keys = {
+            ArrowUp: false,
+            ArrowDown: false,
+            ArrowLeft: false,
+            ArrowRight: false
+        };
+
+        // Dollar Dog Image
+        const dollarDogImage = new Image();
+        // **IMPORTANT**: Replace this URL with the actual URL of your Dollar Dog image
+        dollarDogImage.src = 'https://dollardogkidsclub.com/wp-content/uploads/2025/08/DollarDog_Flying.png';
+
+        // Sound effects using Tone.js
+        const coinSynth = new Tone.Synth().toDestination();
+        const trapNoise = new Tone.NoiseSynth().toDestination();
+
+        // Function to play coin sound
+        function playCoinSound() {
+            coinSynth.triggerAttackRelease("C5", "8n");
+        }
+
+        // Function to play trap sound
+        function playTrapSound() {
+            trapNoise.triggerAttackRelease("16n");
+        }
+
+        // Dollar Dog Player Object
+        class Player {
+            constructor(x, y, width, height) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+            }
+
+            draw() {
+                // Draw the Dollar Dog image instead of a shape
+                if (dollarDogImage.complete) {
+                    ctx.drawImage(dollarDogImage, this.x, this.y, this.width, this.height);
+                } else {
+                    // Fallback to drawing a simple shape if the image isn't loaded
+                    ctx.fillStyle = '#fcd34d';
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+            }
+
+            update() {
+                if (keys.ArrowUp) this.y -= playerSpeed;
+                if (keys.ArrowDown) this.y += playerSpeed;
+                if (keys.ArrowLeft) this.x -= playerSpeed;
+                if (keys.ArrowRight) this.x += playerSpeed;
+
+                // Keep player within canvas bounds
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+                if (this.y < 0) this.y = 0;
+                if (this.y + this.height > canvas.height) this.y = canvas.height - this.height;
+            }
+        }
+
+        // Coin Object
+        class Coin {
+            constructor(x, y, radius, value, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.value = value;
+                this.color = color;
+                this.speed = Math.random() * 1.5 + 1; // Random falling speed
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#059669'; // Darker green outline
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Dollar sign
+                ctx.fillStyle = 'white';
+                ctx.font = `${this.radius * 1.2}px 'Bubblegum Sans', cursive`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', this.x, this.y);
+            }
+
+            update() {
+                this.y += this.speed;
+            }
+        }
+
+        // Trap Object
+        class Trap {
+            constructor(x, y, size, penalty, color) {
+                this.x = x;
+                this.y = y;
+                this.size = size;
+                this.penalty = penalty;
+                this.color = color;
+                this.speed = Math.random() * 1.5 + 1; // Random falling speed
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.strokeStyle = '#b91c1c'; // Darker red outline
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x, this.y, this.size, this.size);
+
+                // Draw an 'X'
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.size * 0.2, this.y + this.size * 0.2);
+                ctx.lineTo(this.x + this.size * 0.8, this.y + this.size * 0.8);
+                ctx.moveTo(this.x + this.size * 0.8, this.y + this.size * 0.2);
+                ctx.lineTo(this.x + this.size * 0.2, this.y + this.size * 0.8);
+                ctx.stroke();
+            }
+
+            update() {
+                this.y += this.speed;
+            }
+        }
+
+        // Initialize game elements
+        function initGame() {
+            // Set initial canvas size based on its parent container
+            resizeCanvas();
+
+            // Only initialize the player once the image has loaded
+            dollarDogImage.onload = () => {
+                player = new Player(canvas.width / 2 - 25, canvas.height - 70, 50, 50);
+                coins = [];
+                traps = [];
+                score = 0;
+                gameTimer = 60;
+                updateScoreDisplay();
+                updateTimerDisplay();
+                gameRunning = false;
+                lastUpdateTime = 0;
+
+                // Show start screen after image is ready
+                showOverlay('Dollar Dog\'s Coin Collector!', 'Collect coins, avoid spending traps!');
+            };
+            // Fallback for already loaded images
+            if (dollarDogImage.complete) {
+                dollarDogImage.onload();
+            }
+        }
+
+        // Start the game
+        function startGame() {
+            gameRunning = true;
+            gameOverlay.classList.add('hidden');
+            lastUpdateTime = performance.now(); // Set initial time for delta calculation
+            // Clear any previous animation frames
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            animationFrameId = requestAnimationFrame(gameLoop); // Correctly start the animation loop
+        }
+
+        // End the game
+        function gameOver() {
+            gameRunning = false;
+            cancelAnimationFrame(animationFrameId); // Stop the animation loop
+            showOverlay('Game Over!', `You saved $${score.toFixed(2)}!`);
+        }
+
+        // Show/hide game overlay
+        function showOverlay(title, message) {
+            overlayTitle.textContent = title;
+            overlayMessage.textContent = message;
+            startButton.textContent = (title === 'Game Over!') ? 'Play Again' : 'Start Game';
+            gameOverlay.classList.remove('hidden');
+        }
+
+        // Update score display
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Score: $${score.toFixed(2)}`;
+        }
+
+        // Update timer display
+        function updateTimerDisplay() {
+            timerDisplay.textContent = `Time: ${Math.max(0, Math.floor(gameTimer))}s`; // Ensure timer doesn't go below 0 and is an integer
+        }
+
+        // Spawn a new coin
+        function spawnCoin() {
+            const radius = Math.random() * 10 + 15; // 15-25px radius
+            const x = Math.random() * (canvas.width - radius * 2) + radius;
+            const value = (Math.floor(Math.random() * 4) + 1) * 0.05; // $0.05, $0.10, $0.15, $0.20
+            coins.push(new Coin(x, -radius, radius, value, '#10b981')); // Green coin
+        }
+
+        // Spawn a new trap
+        function spawnTrap() {
+            const size = Math.random() * 20 + 30; // 30-50px size
+            const x = Math.random() * (canvas.width - size);
+            const penalty = (Math.floor(Math.random() * 3) + 1) * 0.10; // $0.10, $0.20, $0.30 penalty
+            traps.push(new Trap(x, -size, size, penalty, '#ef4444')); // Red trap
+        }
+
+        // Check for collisions
+        function checkCollisions() {
+            // Player-Coin collisions
+            for (let i = coins.length - 1; i >= 0; i--) {
+                const coin = coins[i];
+                // Simple bounding box collision for now
+                if (player.x < coin.x + coin.radius &&
+                    player.x + player.width > coin.x - coin.radius &&
+                    player.y < coin.y + coin.radius &&
+                    player.y + player.height > coin.y - coin.radius) {
+                    score += coin.value;
+                    playCoinSound();
+                    coins.splice(i, 1); // Remove collected coin
+                    updateScoreDisplay();
+                } else if (coin.y - coin.radius > canvas.height) {
+                    coins.splice(i, 1); // Remove coin if it goes off screen
+                }
+            }
+
+            // Player-Trap collisions
+            for (let i = traps.length - 1; i >= 0; i--) {
+                const trap = traps[i];
+                if (player.x < trap.x + trap.size &&
+                    player.x + player.width > trap.x &&
+                    player.y < trap.y + trap.size &&
+                    player.y + player.height > trap.y) {
+                    score -= trap.penalty;
+                    playTrapSound();
+                    traps.splice(i, 1); // Remove hit trap
+                    updateScoreDisplay();
+                } else if (trap.y > canvas.height) {
+                    traps.splice(i, 1); // Remove trap if it goes off screen
+                }
+            }
+        }
+
+        // Game update logic
+        function update(currentTime) {
+            if (!gameRunning) return;
+
+            const deltaTime = (currentTime - lastUpdateTime) / 1000; // in seconds
+            lastUpdateTime = currentTime;
+
+            // Update timer
+            gameTimer -= deltaTime;
+            if (gameTimer <= 0) {
+                gameTimer = 0;
+                gameOver();
+            }
+            updateTimerDisplay();
+
+            player.update();
+
+            // Update and spawn coins
+            coins.forEach(coin => coin.update());
+            if (Math.random() < 0.02) { // Adjust spawn rate
+                spawnCoin();
+            }
+
+            // Update and spawn traps
+            traps.forEach(trap => trap.update());
+            if (Math.random() < 0.01) { // Adjust spawn rate
+                spawnTrap();
+            }
+
+            checkCollisions();
+        }
+
+        // Game drawing logic
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear canvas
+
+            player.draw();
+            coins.forEach(coin => coin.draw());
+            traps.forEach(trap => trap.draw());
+        }
+
+        // Main game loop
+        function gameLoop(currentTime) {
+            // Ensure lastUpdateTime is set on the very first frame to get a valid deltaTime
+            if (lastUpdateTime === 0) {
+                lastUpdateTime = currentTime;
+            }
+
+            update(currentTime);
+            draw();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // Handle window resize to make canvas responsive
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            // Re-center player if game is running or if it's the initial setup
+            if (player) {
+                player.x = canvas.width / 2 - player.width / 2;
+                player.y = canvas.height - player.height - 20; // Keep player near bottom
+            }
+        }
+
+        // Event Listeners
+        window.addEventListener('load', initGame); // Initialize game on page load
+        window.addEventListener('resize', resizeCanvas); // Resize canvas on window resize
+
+        startButton.addEventListener('click', () => {
+            if (!gameRunning) {
+                // If starting a new game after game over, re-initialize
+                if (overlayTitle.textContent === 'Game Over!') {
+                    initGame(); // This will reset state and show start screen again
+                    // Then call startGame to actually begin
+                    startGame();
+                } else {
+                    startGame();
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = true;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = false;
+            }
+        });
+
+        // Touch controls for mobile
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchMoveThreshold = 20; // Minimum pixel movement to register a swipe
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // Prevent default touch behavior (like scrolling)
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                // Reset keys on touch start to prevent sticky movement
+                for (let key in keys) {
+                    keys[key] = false;
+                }
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!gameRunning || e.touches.length === 0) return;
+
+            const touchX = e.touches[0].clientX;
+            const touchY = e.touches[0].clientY;
+
+            // Calculate movement relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const playerCenterX = player.x + player.width / 2;
+            const playerCenterY = player.y + player.height / 2;
+
+            const targetX = touchX - rect.left;
+            const targetY = touchY - rect.top;
+
+            // Simple direct control for touch: move player towards touch point
+            const dx = targetX - playerCenterX;
+            const dy = targetY - playerCenterY;
+
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            if (distance > 10) { // Only move if touch is significantly away from player center
+                player.x += dx / distance * playerSpeed * 1.5; // Faster touch movement
+                player.y += dy / distance * playerSpeed * 1.5;
+            }
+
+            // Ensure player stays within bounds after touch move
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+            if (player.y < 0) player.y = 0;
+            if (player.y + player.height > canvas.height) player.y = canvas.height - player.height;
+
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            // Stop all movement when touch ends
+            for (let key in keys) {
+                keys[key] = false;
+            }
+        }, { passive: false });
+
+    </script>
+</body>
+</html>
